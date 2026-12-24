@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run unit tests
+        run: PYTHONPATH=src python -m unittest discover -s tests -v
+      - name: Smoke test the CLI on the sample vault
+        run: |
+          PYTHONPATH=src python -m vault_guard --version
+          PYTHONPATH=src python -m vault_guard lint examples/sample-vault || test $? -eq 1
+          PYTHONPATH=src python -m vault_guard scan examples/sample-vault || test $? -eq 1
+          PYTHONPATH=src python -m vault_guard ignore examples/sample-vault --dry-run
+          PYTHONPATH=src python -m vault_guard export examples/sample-vault --tag ai > /dev/null
+      - name: Install package and check console script
+        run: |
+          pip install .
+          vault-guard --version
